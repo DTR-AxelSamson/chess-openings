@@ -8,6 +8,11 @@ export interface MoveNode {
   /** FEN de la position après le coup. */
   fen: string
   comment: string
+  /**
+   * Nom donné à la variante qui commence à ce coup (facultatif : ajouté après la v1,
+   * les anciennes données et sauvegardes restent valides sans lui).
+   */
+  name?: string
   /** Le premier enfant est la ligne principale, les suivants sont des variantes. */
   children: string[]
 }

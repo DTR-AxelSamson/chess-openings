@@ -40,6 +40,7 @@ export function MoveTree({ rep, currentId, onSelect }: Props) {
           className={depth === 0 ? 'my-1 block border-l-2 border-panel-hi pl-2 text-[0.95em]' : 'text-[0.95em]'}
         >
           <span className="text-muted">(</span>
+          {alt.name && <span className="mr-1 rounded bg-accent/20 px-1.5 text-xs font-semibold text-accent">{alt.name}</span>}
           {move(alt, true)}
           {continueFrom(alt, !!alt.comment.trim(), depth + 1)}
           <span className="text-muted">)</span>{' '}

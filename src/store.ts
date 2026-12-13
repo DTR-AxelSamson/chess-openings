@@ -15,6 +15,8 @@ interface State {
   /** Ajoute un coup sous `parentId` (ou réutilise l'enfant existant). Renvoie l'id du nœud. */
   addMove: (repId: string, parentId: string, san: string, fen: string) => string
   setComment: (repId: string, nodeId: string, comment: string) => void
+  /** Nomme la variante qui commence à `nodeId` (nom vide = retour au nom automatique). */
+  renameVariation: (repId: string, nodeId: string, name: string) => void
   /** Supprime le nœud et toute sa descendance. Renvoie l'id du parent. */
   deleteNode: (repId: string, nodeId: string) => string | null
   /** Fait du nœud la ligne principale parmi ses frères. */
@@ -79,6 +81,12 @@ export const useStore = create<State>()(
 
         setComment: (repId, nodeId, comment) =>
           updateRep(repId, (r) => ({ ...r, nodes: { ...r.nodes, [nodeId]: { ...r.nodes[nodeId], comment } } })),
+
+        renameVariation: (repId, nodeId, name) =>
+          updateRep(repId, (r) => ({
+            ...r,
+            nodes: { ...r.nodes, [nodeId]: { ...r.nodes[nodeId], name: name.trim() || undefined } },
+          })),
 
         deleteNode: (repId, nodeId) => {
           const rep = get().repertoires[repId]

@@ -3,18 +3,21 @@ import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { Arrow, PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useStore } from '../store'
-import { moveNumber, moveSquares, toPgn } from '../tree'
+import { listVariations, moveNumber, moveSquares, toPgn, variationLabel, variationStart } from '../tree'
 import { saveFile, slug } from '../files'
 import { MoveTree } from './MoveTree'
+import { VariationSheet } from './VariationSheet'
 
 export function RepertoireView({ repId, onBack }: { repId: string; onBack: () => void }) {
   const rep = useStore((s) => s.repertoires[repId])
-  const { addMove, setComment, deleteNode, promoteNode, renameRepertoire, deleteRepertoire } = useStore.getState()
+  const { addMove, setComment, deleteNode, promoteNode, renameRepertoire, deleteRepertoire, renameVariation } =
+    useStore.getState()
 
   const [currentId, setCurrentId] = useState(rep?.rootId ?? '')
   const [selected, setSelected] = useState<Square | null>(null)
   // Coup auquel on est en train d'ajouter une alternative (bouton « + Variante »).
   const [branchOf, setBranchOf] = useState<string | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   // Le nœud courant peut disparaître (suppression) : on retombe sur la racine.
   const node = rep?.nodes[currentId] ?? rep?.nodes[rep.rootId]
@@ -101,6 +104,9 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
     return sq ? [{ startSquare: sq.from, endSquare: sq.to, color: i === 0 ? 'rgba(129,182,76,0.85)' : 'rgba(90,150,220,0.75)' }] : []
   })
 
+  const varStart = variationStart(rep, node.id)
+  const varCount = listVariations(rep).length
+
   const isMain = node.parentId !== null && rep.nodes[node.parentId].children[0] === node.id
   const parent = node.parentId !== null ? rep.nodes[node.parentId] : null
   const navBtn = 'flex-1 rounded bg-panel py-3 text-lg disabled:text-panel-hi'
@@ -177,6 +183,31 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
             <button className={navBtn} onClick={forward} disabled={node.children.length === 0} aria-label="Suivant">▶</button>
             <button className={navBtn} onClick={toEnd} disabled={node.children.length === 0} aria-label="Fin">⏭</button>
           </div>
+
+          {varStart && (
+            <div className="mt-2 flex items-stretch overflow-hidden rounded-lg bg-panel">
+              <button onClick={() => setSheetOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left">
+                <span className="text-lg text-muted">☰</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs text-muted">Variante ({varCount} au total)</span>
+                  <span className={`block truncate ${rep.nodes[varStart].name ? 'font-semibold' : 'font-mono text-sm'}`}>
+                    {variationLabel(rep, varStart)}
+                  </span>
+                </span>
+                <span className="text-muted">›</span>
+              </button>
+              <button
+                onClick={() => {
+                  const name = prompt('Nom de la variante (vide = nom automatique)', rep.nodes[varStart].name ?? '')
+                  if (name !== null) renameVariation(rep.id, varStart, name)
+                }}
+                className="border-l border-panel-hi px-4 text-muted hover:text-fg"
+                aria-label="Renommer cette variante"
+              >
+                ✎
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex w-full flex-col gap-3 lg:flex-1">
@@ -238,6 +269,17 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
           </div>
         </div>
       </div>
+      {sheetOpen && (
+        <VariationSheet
+          rep={rep}
+          currentStartId={varStart}
+          onSelect={(id) => {
+            goTo(id)
+            setSheetOpen(false)
+          }}
+          onClose={() => setSheetOpen(false)}
+        />
+      )}
     </div>
   )
 }

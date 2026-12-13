@@ -67,3 +67,70 @@ export function toPgn(rep: Repertoire): string {
   const body = (pgnComment(root.comment).trim() + ' ' + out.join(' ')).trim().replace(/\( /g, '(').replace(/ \)/g, ')')
   return `${headers.join('\n')}\n\n${body} *\n`
 }
+
+/** Une variante = une branche de l'arbre (la ligne principale, ou chaque parenthèse du PGN). */
+export interface Variation {
+  /** Premier coup de la variante (là où elle s'écarte de la ligne dont elle part). */
+  startId: string
+  /** Niveau d'imbrication : 0 pour la ligne principale. */
+  depth: number
+  /** Nombre de coups (demi-coups) de la variante, sous-variantes exclues. */
+  length: number
+}
+
+/** Liste les variantes dans l'ordre de lecture du PGN : chaque ligne, puis ses sous-variantes coup par coup. */
+export function listVariations(rep: Repertoire): Variation[] {
+  const out: Variation[] = []
+  const root = rep.nodes[rep.rootId]
+  if (root.children.length === 0) return out
+
+  const visit = (startId: string, depth: number) => {
+    const v: Variation = { startId, depth, length: 0 }
+    out.push(v)
+    if (depth === 0) for (const alt of root.children.slice(1)) visit(alt, 1) // alternatives au 1er coup
+    // On suit la ligne ; à chaque position, les coups autres que le premier ouvrent une sous-variante.
+    let n: MoveNode | undefined = rep.nodes[startId]
+    while (n) {
+      v.length++
+      for (const alt of n.children.slice(1)) visit(alt, depth + 1)
+      n = n.children[0] ? rep.nodes[n.children[0]] : undefined
+    }
+  }
+
+  visit(root.children[0], 0)
+  return out
+}
+
+/** Premier coup de la variante qui contient `nodeId`. */
+export function variationStart(rep: Repertoire, nodeId: string): string | null {
+  let n = rep.nodes[nodeId]
+  if (!n || n.parentId === null) return rep.nodes[rep.rootId].children[0] ?? null
+  while (n.parentId !== null) {
+    const parent = rep.nodes[n.parentId]
+    if (parent.children[0] !== n.id || parent.parentId === null) return n.id
+    n = parent
+  }
+  return null
+}
+
+/** Nom affiché d'une variante : le nom donné, sinon ses premiers coups. */
+export function variationLabel(rep: Repertoire, startId: string): string {
+  const start = rep.nodes[startId]
+  if (start.name) return start.name
+  const root = rep.nodes[rep.rootId]
+  if (root.children[0] === startId) return 'Ligne principale'
+  const parts: string[] = []
+  let n: MoveNode | undefined = start
+  for (let i = 0; i < 3 && n; i++) {
+    parts.push(`${moveNumber(rep, n, i === 0)}${n.san}`)
+    n = n.children[0] ? rep.nodes[n.children[0]] : undefined
+  }
+  return parts.join(' ') + (n ? '…' : '')
+}
+
+/** Le coup après lequel la variante s'écarte, ex. « après 2...Qxd5 ». */
+export function branchPoint(rep: Repertoire, startId: string): string {
+  const parent = rep.nodes[rep.nodes[startId].parentId!]
+  if (parent.parentId === null) return 'dès le 1er coup'
+  return `après ${moveNumber(rep, parent, true)}${parent.san}`
+}
