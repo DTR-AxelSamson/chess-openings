@@ -3,7 +3,7 @@ import { Chess, type Square } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import type { Arrow, PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useStore } from '../store'
-import { moveSquares, toPgn } from '../tree'
+import { moveNumber, moveSquares, toPgn } from '../tree'
 import { saveFile, slug } from '../files'
 import { MoveTree } from './MoveTree'
 
@@ -13,6 +13,8 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
 
   const [currentId, setCurrentId] = useState(rep?.rootId ?? '')
   const [selected, setSelected] = useState<Square | null>(null)
+  // Coup auquel on est en train d'ajouter une alternative (bouton « + Variante »).
+  const [branchOf, setBranchOf] = useState<string | null>(null)
 
   // Le nœud courant peut disparaître (suppression) : on retombe sur la racine.
   const node = rep?.nodes[currentId] ?? rep?.nodes[rep.rootId]
@@ -21,6 +23,14 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
   const goTo = (id: string) => {
     setCurrentId(id)
     setSelected(null)
+    setBranchOf(null)
+  }
+  // Revient à la position d'avant ce coup, pour y jouer une alternative.
+  const startVariation = (id: string) => {
+    const parentId = rep.nodes[id].parentId
+    if (parentId === null) return
+    goTo(parentId)
+    setBranchOf(id)
   }
   const back = () => node?.parentId && goTo(node.parentId)
   const forward = () => node?.children[0] && goTo(node.children[0])
@@ -130,6 +140,21 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
         </button>
       </header>
 
+      {branchOf && rep.nodes[branchOf] && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg border border-accent bg-accent/15 px-3 py-2 text-sm">
+          <span className="flex-1">
+            Nouvelle variante : joue un coup à la place de{' '}
+            <span className="font-mono font-semibold">
+              {moveNumber(rep, rep.nodes[branchOf], true)}
+              {rep.nodes[branchOf].san}
+            </span>
+          </span>
+          <button className="rounded px-2 py-1 text-muted hover:bg-panel" onClick={() => goTo(branchOf)}>
+            Annuler
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <div className="w-full lg:max-w-[560px] lg:flex-1">
           <Chessboard
@@ -167,6 +192,9 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
                   {rep.nodes[id].san}
                 </button>
               ))}
+              <span className="w-full text-xs text-muted">
+                Joue un autre coup sur l'échiquier pour ajouter une variante depuis cette position.
+              </span>
             </div>
           )}
 
@@ -179,7 +207,13 @@ export function RepertoireView({ repId, onBack }: { repId: string; onBack: () =>
           />
 
           {parent && (
-            <div className="flex gap-2 text-sm">
+            <div className="flex flex-wrap gap-2 text-sm">
+              <button
+                className="rounded border border-accent px-3 py-1 text-accent"
+                onClick={() => startVariation(node.id)}
+              >
+                + Variante à la place de {node.san}
+              </button>
               {!isMain && (
                 <button className="rounded bg-panel px-3 py-1" onClick={() => promoteNode(rep.id, node.id)}>
                   Passer en ligne principale
